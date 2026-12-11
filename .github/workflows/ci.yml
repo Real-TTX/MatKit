@@ -1,0 +1,20 @@
+# MatKit's tests (swift test) and its products built for iOS – the apps take MatKit by its tag (MatPhotoMobile, MatPaperMobile, MatDoMobile).
+name: CI
+
+on:
+  workflow_dispatch:
+  pull_request:
+  push:
+    tags: ['v*']
+
+jobs:
+  test:
+    runs-on: macos-15
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: swift test
+        run: swift test
+      - name: iOS (MatKit, MatTestSupport)
+        run: |
+          xcodebuild -scheme MatKit-Package -destination 'generic/platform=iOS Simulator' build | tail -5

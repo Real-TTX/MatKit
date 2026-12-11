@@ -1,23 +1,25 @@
+#if canImport(UIKit) && canImport(XCTest)
+import UIKit
 import XCTest
 
-/// The base of every app's `IPadScreenshotTests` (compiled into each UI-test target, project.yml): runs only on an iPad, launches the app in German with
+/// The base of every app's `IPadScreenshotTests` (MatKit's product MatTestSupport, linked into each UI-test target): runs only on an iPad, launches the app in German with
 /// every `<prefix>*` of the environment and a look (`<prefix>APPEARANCE`) or a narrow window (`<prefix>NARROW=1`), and writes each screen as a person sees
 /// it into `SCREENSHOT_DIR` – XCUIScreen gives a device held across as the upright panel, `upright` turns it.
-class IPadScreenshotCase: XCTestCase {
+open class IPadScreenshotCase: XCTestCase {
     /// The prefix of the app's DEBUG hooks: MATPHOTO_, MATDO_, MATPAPER_.
-    var prefix: String { "" }
-    var environment: [String: String] { ProcessInfo.processInfo.environment }
+    open var prefix: String { "" }
+    public var environment: [String: String] { ProcessInfo.processInfo.environment }
 
-    override func setUpWithError() throws {
+    override open func setUpWithError() throws {
         continueAfterFailure = false
         try XCTSkipUnless(UIDevice.current.userInterfaceIdiom == .pad, "the layout of the iPad: on an iPad simulator only")
     }
 
-    override func tearDown() {
+    override open func tearDown() {
         XCUIDevice.shared.orientation = .portrait
     }
 
-    func launch(_ look: String, narrow: Bool = false, extra: [String: String] = [:]) -> XCUIApplication {
+    public func launch(_ look: String, narrow: Bool = false, extra: [String: String] = [:]) -> XCUIApplication {
         let app = XCUIApplication()
         app.launchArguments += ["-AppleLanguages", "(\(environment["SCREENSHOT_LANGUAGE"] ?? "de"))", "-AppleLocale", environment["SCREENSHOT_LOCALE"] ?? "de_DE"]
         for (name, value) in environment where name.hasPrefix(prefix) {
@@ -35,11 +37,11 @@ class IPadScreenshotCase: XCTestCase {
         return app
     }
 
-    func item(_ app: XCUIApplication, _ identifier: String) -> XCUIElement {
+    public func item(_ app: XCUIApplication, _ identifier: String) -> XCUIElement {
         app.descendants(matching: .any).matching(identifier: identifier).firstMatch
     }
 
-    func expect(_ element: XCUIElement, in app: XCUIApplication, _ name: String, timeout: TimeInterval = 10) {
+    public func expect(_ element: XCUIElement, in app: XCUIApplication, _ name: String, timeout: TimeInterval = 10) {
         guard !element.waitForExistence(timeout: timeout) else { return }
         shot(app, name + "-failed")
         if let folder = environment["SCREENSHOT_DIR"] {
@@ -49,13 +51,13 @@ class IPadScreenshotCase: XCTestCase {
     }
 
     /// A form no wider than a page (MatLayout.readableWidth, 680 points): its first row.
-    func expectReadable(_ app: XCUIApplication, _ name: String) {
+    public func expectReadable(_ app: XCUIApplication, _ name: String) {
         let row = app.cells.firstMatch
         guard row.exists else { return }
         XCTAssertLessThanOrEqual(row.frame.width, 700, "\(name): the rows of the form are \(row.frame.width) wide")
     }
 
-    func shot(_ app: XCUIApplication, _ name: String) {
+    public func shot(_ app: XCUIApplication, _ name: String) {
         let screenshot = XCUIScreen.main.screenshot()
         let attachment = XCTAttachment(screenshot: screenshot)
         attachment.name = name
@@ -68,7 +70,7 @@ class IPadScreenshotCase: XCTestCase {
     }
 
     /// The screen as a person sees it.
-    static func upright(_ screenshot: XCUIScreenshot) -> Data {
+    public static func upright(_ screenshot: XCUIScreenshot) -> Data {
         let image = screenshot.image
         let orientation = XCUIDevice.shared.orientation
         guard orientation.isLandscape else {
@@ -96,3 +98,4 @@ class IPadScreenshotCase: XCTestCase {
         }
     }
 }
+#endif
