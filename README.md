@@ -5,8 +5,8 @@ The Swift package every iOS app of the Mat family shares: the address of a serve
 uploads, the head of the settings (`MatAppHeader`), the colours of MatUi (`MatTheme`), the layout of iPhone and iPad (`MatLayout`) and MatCloud's
 protocol for apps (`MatCloudClient`). A second product, `MatTestSupport`, is the base of the apps' UI tests on the iPad.
 
-Used by [MatPhotoMobile](https://github.com/Real-TTX/MatPhotoMobile), [MatPaperMobile](https://github.com/Real-TTX/MatPaperMobile) and
-[MatDoMobile](https://github.com/Real-TTX/MatDoMobile). Until 11.12.2026 it lived in [MatMobile](https://github.com/Real-TTX/MatMobile) (`Packages/MatKit`).
+Used by [MatPhotoMobile](https://github.com/Real-TTX/MatPhotoMobile), [MatPaperMobile](https://github.com/Real-TTX/MatPaperMobile),
+[MatDoMobile](https://github.com/Real-TTX/MatDoMobile) and [MatGateMobile](https://github.com/Real-TTX/MatGateMobile). Until 11.12.2026 it lived in MatMobile (`Packages/MatKit`, archived).
 
 ```swift
 .package(url: "https://github.com/Real-TTX/MatKit", from: "0.1.0")

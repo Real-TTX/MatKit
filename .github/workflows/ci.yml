@@ -1,4 +1,4 @@
-# MatKit's tests (swift test) and its products built for iOS – the apps take MatKit by its tag (MatPhotoMobile, MatPaperMobile, MatDoMobile).
+# MatKit's tests (swift test) and its products built for iOS – the apps take MatKit by its tag (MatPhotoMobile, MatPaperMobile, MatDoMobile, MatGateMobile).
 name: CI
 
 on:
