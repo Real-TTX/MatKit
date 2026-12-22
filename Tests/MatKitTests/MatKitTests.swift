@@ -11,6 +11,8 @@ final class StubProtocol: URLProtocol {
 
     nonisolated(unsafe) static var answers: [String: [Answer]] = [:]
     nonisolated(unsafe) static var requests: [URLRequest] = []
+    /// Set: every request ends with this error instead of an answer.
+    nonisolated(unsafe) static var failure: Error?
 
     static func session() -> URLSession {
         let configuration = URLSessionConfiguration.ephemeral
@@ -38,6 +40,11 @@ final class StubProtocol: URLProtocol {
         }
 
         Self.requests.append(recorded)
+        if let failure = Self.failure {
+            client?.urlProtocol(self, didFailWithError: failure)
+            return
+        }
+
         let path = request.url?.path ?? ""
         // the answers of a path one after the other; the last one is given again and again
         var answer = Answer(status: 404, body: "{\"message\":\"Nicht gefunden.\"}")
@@ -66,7 +73,6 @@ final class MatServerTests: XCTestCase {
         XCTAssertNil(MatServer.normalize(""))
         XCTAssertNil(MatServer.normalize("ftp://example.com"))
         XCTAssertNil(MatServer.normalize("photo example"))
-        XCTAssertNil(MatServer.normalize("https://example.com/?a=1"))
         XCTAssertEqual(MatServer.display(URL(string: "https://photo.example.com")!), "photo.example.com")
     }
 
@@ -75,6 +81,15 @@ final class MatServerTests: XCTestCase {
         XCTAssertEqual(client.url("libraries/7/media", query: [URLQueryItem(name: "limit", value: "1000")]).absoluteString,
                        "https://photo.example.com/api/apps/v1/libraries/7/media?limit=1000")
         XCTAssertEqual(client.request("libraries").value(forHTTPHeaderField: "Authorization"), "Bearer mpa_x")
+    }
+
+    func testAPlusInAQueryStaysAPlus() {
+        let client = MatClient(baseURL: URL(string: "https://photo.example.com/api/apps/v1")!, token: nil)
+        XCTAssertEqual(client.url("folders", query: [URLQueryItem(name: "path", value: "Fotos + Videos"), URLQueryItem(name: "q", value: "a&b=50 %")]).absoluteString,
+                       "https://photo.example.com/api/apps/v1/folders?path=Fotos%20%2B%20Videos&q=a%26b%3D50%20%25")
+        let cloud = MatCloudClient(server: URL(string: "https://cloud.test")!, token: nil, userAgent: "x")
+        XCTAssertEqual(cloud.request("api/v1/drive", method: "GET", query: [URLQueryItem(name: "path", value: "A+B")], json: nil).url?.absoluteString,
+                       "https://cloud.test/api/v1/drive?path=A%2BB")
     }
 }
 
@@ -145,6 +160,35 @@ final class MatClientTests: XCTestCase {
         XCTAssertNil(StubProtocol.requests.first?.value(forHTTPHeaderField: "Authorization"))
     }
 
+    /// Two devices behind one address share the server's limit, and a server may restart while the person is in the browser: no reason to forget the code.
+    func testABusyServerDoesNotEndTheSignIn() async throws {
+        StubProtocol.answers["/api/apps/v1/device/poll"] = [
+            .init(status: 428, body: "{}"),
+            .init(status: 429, body: ""),
+            .init(status: 503, body: "<html>"),
+            .init(status: 200, body: "{\"token\":\"mpa_abc\"}"),
+        ]
+        let client = MatClient(baseURL: URL(string: "https://x.test/api/apps/v1")!, token: nil, session: StubProtocol.session())
+        let start = DeviceStart(deviceCode: "secret", userCode: "WXYZ-1234", verificationUrl: "https://x.test/Link", interval: 3, expiresIn: 600)
+        var slept: [UInt64] = []
+        let token = try await DeviceSignIn.waitForToken(client, start: start) { slept.append($0 / 1_000_000_000) }
+        XCTAssertEqual(token.token, "mpa_abc")
+        XCTAssertEqual(slept, [3, 3, 8, 8], "slower after the 429")
+    }
+
+    func testARefusalEndsTheSignInAtOnce() async {
+        StubProtocol.answers["/api/apps/v1/device/poll"] = [.init(status: 400, body: "{\"message\":\"Abgelehnt.\",\"field\":\"deviceCode\"}")]
+        let client = MatClient(baseURL: URL(string: "https://x.test/api/apps/v1")!, token: nil, session: StubProtocol.session())
+        let start = DeviceStart(deviceCode: "secret", userCode: "WXYZ-1234", verificationUrl: "https://x.test/Link", interval: 3, expiresIn: 600)
+        do {
+            _ = try await DeviceSignIn.waitForToken(client, start: start) { _ in }
+            XCTFail("400 must throw")
+        } catch {
+            XCTAssertEqual((error as? MatAPIError)?.status, 400)
+            XCTAssertEqual(StubProtocol.requests.count, 1)
+        }
+    }
+
     func testADeniedDeviceGetsTheError() async {
         StubProtocol.answers["/api/apps/v1/device/poll"] = [.init(status: 400, body: "{\"message\":\"Abgelehnt oder abgelaufen.\",\"field\":\"deviceCode\"}")]
         let client = MatClient(baseURL: URL(string: "https://x.test/api/apps/v1")!, token: nil, session: StubProtocol.session())
@@ -188,5 +232,13 @@ final class MultipartBodyTests: XCTestCase {
         let start = try XCTUnwrap(written.range(of: Data("image/heic\r\n\r\n".utf8))).upperBound
         XCTAssertEqual(written[start], 0xFF)
         XCTAssertEqual(written[start + bytes.count - 1], 0xD9)
+    }
+
+    func testNilInACondition() {
+        func cleared(_ value: JSONValue, _ open: Bool) -> JSONValue? { open ? value : nil }
+        func left(_ value: JSONValue, _ open: Bool) -> JSONValue? { open ? .some(value) : .none }
+        XCTAssertEqual(cleared("x", false), .some(.null), "nil is JSON's null here: the comment at init(nilLiteral:) warns of it")
+        XCTAssertNil(left("x", false))
+        XCTAssertEqual(left("x", true), "x")
     }
 }

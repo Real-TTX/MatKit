@@ -15,12 +15,7 @@ public struct MultipartBody: Sendable {
     public func write(fields: [(name: String, value: String)], fileField: String, fileName: String, mimeType: String, file: URL, to output: URL) throws -> Int64 {
         let writer = try Writer(self, output: output, fields: fields, fileField: fileField, fileName: fileName, mimeType: mimeType)
         do {
-            let source = try FileHandle(forReadingFrom: file)
-            defer { try? source.close() }
-            while let chunk = try source.read(upToCount: 1 << 20), !chunk.isEmpty {
-                try writer.append(chunk)
-            }
-
+            try writer.append(contentsOf: file)
             return try writer.finish()
         } catch {
             writer.cancel()

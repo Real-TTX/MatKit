@@ -43,6 +43,16 @@ public extension View {
     func matReadableWidth(_ width: CGFloat = MatLayout.readableWidth) -> some View {
         modifier(ReadableWidth(width: width))
     }
+
+    /// The grey of the grouped lists also behind a list without a section (it is still loading, or there is nothing): iOS colours a `List` only with its first
+    /// section, so the page would be white until then.
+    func matGroupedBackground() -> some View {
+        #if os(iOS)
+        scrollContentBackground(.hidden).background(Color(uiColor: .systemGroupedBackground))
+        #else
+        self
+        #endif
+    }
 }
 
 struct ReadableWidth: ViewModifier {

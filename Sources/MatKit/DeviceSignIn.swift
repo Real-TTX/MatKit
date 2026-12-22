@@ -17,6 +17,11 @@ public struct DeviceStart: Decodable, Equatable, Sendable {
     }
 }
 
+public extension DeviceStart {
+    /// The page to open (`MatSignInPage`); nil when the server named none a browser can open – its public address lacks the https:// then.
+    var page: URL? { MatServer.webPage(verificationUrl) }
+}
+
 /// The token a device gets once the person allowed it.
 public struct DeviceToken: Decodable, Equatable, Sendable {
     public let token: String
@@ -57,10 +62,28 @@ public enum DeviceSignIn {
         }
     }
 
-    /// Polls in the interval of the server until the person allowed the device (the token), denied it or the code expired (an error). Cancelling the task stops it.
+    /// What a 429 adds to the interval (RFC 8628, `slow_down`), in nanoseconds: two devices behind one address share the server's limit.
+    static let slowDown: UInt64 = 5_000_000_000
+
+    /// What a poll that failed adds to the interval – or the error that ends the wait. A busy server and a moment without a network pass, and so does a connection
+    /// iOS took from the app while the person was in another one (their mail, their passwords).
+    static func pause(after error: Error) throws -> UInt64 {
+        if error.isMatCancelled { throw CancellationError() }
+        if let error = error as? MatAPIError {
+            guard error.isPassing else { throw error }
+            return error.status == 429 ? slowDown : 0
+        }
+
+        guard error is URLError || MatProblem(error) == .unreachable else { throw error }
+        return 0
+    }
+
+    /// Polls in the interval of the server until the person allowed the device (the token), denied it or the code expired (an error). A moment without a network
+    /// or with a busy server (`MatAPIError.isPassing`) is tried again, after a 429 five seconds slower. Cancelling the task stops it
+    /// (always `CancellationError`).
     public static func waitForToken(_ client: MatClient, start: DeviceStart, sleep: (UInt64) async throws -> Void = { try await Task.sleep(nanoseconds: $0) }) async throws -> DeviceToken {
         let deadline = Date().addingTimeInterval(TimeInterval(max(start.expiresIn, 30)))
-        let interval = UInt64(max(start.interval, 1)) * 1_000_000_000
+        var interval = UInt64(min(max(start.interval, 1), 30)) * 1_000_000_000
         while Date() < deadline {
             try await sleep(interval)
             try Task.checkCancellation()
@@ -68,9 +91,8 @@ public enum DeviceSignIn {
                 if let token = try await poll(client, deviceCode: start.deviceCode) {
                     return token
                 }
-            } catch let error as URLError where error.code != .cancelled {
-                // a moment without network (the person switched to Safari): try again in the next interval
-                continue
+            } catch {
+                interval += try pause(after: error)
             }
         }
 

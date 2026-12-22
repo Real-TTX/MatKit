@@ -69,6 +69,9 @@ public struct CloudLinkStart: Codable, Equatable, Sendable {
         self.expiresInSeconds = expiresInSeconds
         self.intervalSeconds = intervalSeconds
     }
+
+    /// The page to open (`MatSignInPage`); nil when the cloud named none a browser can open.
+    public var page: URL? { MatServer.webPage(verificationUrl) }
 }
 
 /// The account and the device as the cloud knows them (`GET /api/v1/account`).
@@ -78,13 +81,16 @@ public struct CloudAccount: Codable, Equatable, Sendable {
     public let deviceName: String
     public let app: String
     public let serverVersion: String
+    /// The account for good (contract 1.36.0): the names above can be changed. Nil from an older cloud.
+    public let userId: Int64?
 
-    public init(userName: String, displayName: String, deviceName: String, app: String, serverVersion: String) {
+    public init(userName: String, displayName: String, deviceName: String, app: String, serverVersion: String, userId: Int64? = nil) {
         self.userName = userName
         self.displayName = displayName
         self.deviceName = deviceName
         self.app = app
         self.serverVersion = serverVersion
+        self.userId = userId
     }
 }
 
@@ -248,7 +254,7 @@ public final class MatCloudClient: @unchecked Sendable {
     public static let protocolHeader = "X-MatCloud-Protocol"
     /// The most items one push or one change set carries (`SyncContract.MaxBatchSize`).
     public static let maxBatch = 200
-    /// The longest data of one item (`SyncContract.MaxDataLength`, characters).
+    /// The longest data of one item (`SyncContract.MaxDataLength`), counted as .NET counts a string: in UTF-16, where an emoji is two or more.
     public static let maxDataLength = 2_000_000
     /// A push is cut before its body reaches this (the cloud takes 32 MB).
     public static let maxPushBytes = 24 * 1024 * 1024
@@ -261,7 +267,7 @@ public final class MatCloudClient: @unchecked Sendable {
     public let session: URLSession
 
     /// - Parameters:
-    ///   - server: the address of the cloud (`https://cloud.thixapps.de`), without `/api`.
+    ///   - server: the address of the cloud (`https://matcloud.info`), without `/api`.
     ///   - userAgent: the app and its version (`MatDo/0.1.0 (ios)`).
     public init(server: URL, token: String?, userAgent: String, session: URLSession = .shared) {
         self.server = server
@@ -294,17 +300,19 @@ public final class MatCloudClient: @unchecked Sendable {
     }
 
     /// Polls in the interval of the cloud until the person confirmed the code (the sign-in), refused it or it expired (`CloudSignInError`). A moment
-    /// without a network is tried again; cancelling the task stops it.
+    /// without a network or with a busy cloud (`MatAPIError.isPassing`) is tried again, after a 429 five seconds slower; cancelling the task stops it
+    /// (always `CancellationError`).
     public func waitForLink(_ start: CloudLinkStart, sleep: (UInt64) async throws -> Void = { try await Task.sleep(nanoseconds: $0) }) async throws -> CloudLogin {
         let deadline = Date().addingTimeInterval(TimeInterval(max(start.expiresInSeconds, 30)))
-        let interval = UInt64(min(max(start.intervalSeconds, 1), 30)) * 1_000_000_000
+        var interval = UInt64(min(max(start.intervalSeconds, 1), 30)) * 1_000_000_000
         while Date() < deadline {
             try await sleep(interval)
             try Task.checkCancellation()
             let answer: CloudLinkPoll
             do {
                 answer = try await pollLink(start.pollToken)
-            } catch let error as URLError where error.code != .cancelled {
+            } catch {
+                interval += try DeviceSignIn.pause(after: error)
                 continue
             }
 
@@ -388,19 +396,19 @@ public final class MatCloudClient: @unchecked Sendable {
         return (results, latest, tooLong)
     }
 
-    /// The batches of a push: at most `maxBatch` items and about `maxPushBytes`; items over `maxDataLength` are left out.
+    /// The batches of a push: at most `maxBatch` items and about `maxPushBytes`; items over `maxDataLength` are left out (for one of them the cloud refuses the
+    /// whole push).
     public static func batches(_ items: [SyncItem], tooLong: inout [String]) -> [[SyncItem]] {
         var batches: [[SyncItem]] = []
         var current: [SyncItem] = []
         var bytes = 0
         for item in items {
-            let length = item.data?.count ?? 0
-            if length > maxDataLength {
+            if (item.data?.utf16.count ?? 0) > maxDataLength {
                 tooLong.append(item.key)
                 continue
             }
 
-            let size = (item.data?.utf8.count ?? 0) + item.key.utf8.count + 200
+            let size = jsonBytes(item.data ?? "") + jsonBytes(item.key) + 200
             if !current.isEmpty && (current.count >= maxBatch || bytes + size > maxPushBytes) {
                 batches.append(current)
                 current = []
@@ -418,6 +426,18 @@ public final class MatCloudClient: @unchecked Sendable {
         return batches
     }
 
+    /// What a text needs in the body: `JSONEncoder` writes a backslash before every ", \ and /, and six bytes for a control character – the data of an item is
+    /// itself JSON, full of quotation marks.
+    static func jsonBytes(_ text: String) -> Int {
+        text.utf8.reduce(0) { sum, byte in
+            switch byte {
+            case 0x22, 0x2F, 0x5C: return sum + 2
+            case 0..<0x20: return sum + 6
+            default: return sum + 1
+            }
+        }
+    }
+
     // MARK: building blocks
 
     /// A request with the token, the protocol header and the user agent.
@@ -428,7 +448,7 @@ public final class MatCloudClient: @unchecked Sendable {
         }
 
         if !query.isEmpty, var components = URLComponents(url: url, resolvingAgainstBaseURL: false) {
-            components.queryItems = query
+            components.setQuery(query)
             url = components.url ?? url
         }
 

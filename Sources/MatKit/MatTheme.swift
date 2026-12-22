@@ -5,6 +5,20 @@ import UIKit
 
 /// Colours of MatUi for the apps of the family.
 public enum MatTheme {
+    /// TEXT that says something is fine: 5.1:1 on white, 11.5:1 on black. The green, orange and red of iOS are for
+    /// symbols and fills: as text on light they reach only 2.2 to 3.6:1.
+    public static let okText = Color(light: 0x1B7F3B, dark: 0x5DD68A)
+
+    /// TEXT that warns (signed out, due): 5.2:1 on white, 11.8:1 on black.
+    public static let warningText = Color(light: 0xA15C00, dark: 0xFFB347)
+
+    /// TEXT of an error (or overdue): 5.6:1 on white, 8.3:1 on black.
+    public static let errorText = Color(light: 0xC62828, dark: 0xFF7A72)
+
+    /// The tint of a button WITH A BORDER (`.bordered`) that deletes or ends something. iOS writes the tint on a light shade of itself: 4.8:1 there, where
+    /// `errorText` reaches only 4.2:1.
+    public static let errorTint = Color(light: 0xB71C1C, dark: 0xFF7A72)
+
     /// The accent of MatPhoto as a FILL: orchid #b81f8a with white text or symbols on it (5.8:1) – a selected checkmark, a badge.
     public static let orchid = Color(hex: 0xB81F8A)
 
@@ -13,21 +27,21 @@ public enum MatTheme {
     /// photos shine through: #b81f8a alone was hard to read there, in dark mode above all.
     public static let orchidText = Color(light: 0x7D0E5C, dark: 0xFF9AD8)
 
-    /// The accent of the task family (MatDo, ThixDo) as a FILL: MatDo's red #d03d33 with white on it (4.6:1) – the add button, a badge.
+    /// The accent of MatDo as a FILL: MatDo's red #d03d33 with white on it (4.8:1) – the add button, a badge.
     public static let doRed = Color(hex: 0xD03D33)
 
-    /// The red for TEXT, symbols and the tint: #a8261e on light (7.2:1 on white), #ff8f85 on dark (8.3:1 on black) – readable on the glass of iOS 26,
+    /// The red for TEXT, symbols and the tint: #a8261e on light (7.1:1 on white), #ff8f85 on dark (9.5:1 on black) – readable on the glass of iOS 26,
     /// where #d03d33 alone was too weak on dark.
     public static let doRedText = Color(light: 0xA8261E, dark: 0xFF8F85)
 
-    /// The accent of the paper family (MatPaper, ThixPaper) as a FILL: MatPaper green #268538 with white on it (4.7:1) – the scan button, a badge.
+    /// The accent of MatPaper as a FILL: MatPaper green #268538 with white on it (4.7:1) – the scan button, a badge.
     public static let paperGreen = Color(hex: 0x268538)
 
     /// The green for TEXT, symbols and the tint: #1b6b2d on light (6.6:1 on white), #7fd98f on dark (12:1 on black) – readable on the glass of
     /// iOS 26, where #268538 alone is too dark on black.
     public static let paperGreenText = Color(light: 0x1B6B2D, dark: 0x7FD98F)
 
-    /// The accent of the gate family (Matgate, ThixGate, MatGate) as a FILL: Matgate's MatUi accent #0a7d57 (`MatgatePlatform.Accent`) with white on
+    /// The accent of MatGate as a FILL: Matgate's MatUi accent #0a7d57 (`MatgatePlatform.Accent`) with white on
     /// it (5.1:1) – the connect button, a badge.
     public static let gate = Color(hex: 0x0A7D57)
 

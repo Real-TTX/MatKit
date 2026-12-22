@@ -129,6 +129,8 @@ extension JSONValue: ExpressibleByStringLiteral, ExpressibleByIntegerLiteral, Ex
     public init(stringLiteral value: String) { self = .string(value) }
     public init(integerLiteral value: Int64) { self = .int(value) }
     public init(booleanLiteral value: Bool) { self = .bool(value) }
+    /// `["projectId": nil]` clears a field. Careful in a condition: in `open ? value : nil` this `nil` is `.null` too as soon as `value` is a `JSONValue` – also where an
+    /// optional is expected –, and a field meant to be left out goes out as `null`. Write `open ? .some(value) : .none`.
     public init(nilLiteral: ()) { self = .null }
     public init(arrayLiteral elements: JSONValue...) { self = .array(elements) }
     public init(dictionaryLiteral elements: (String, JSONValue)...) {

@@ -37,28 +37,60 @@ public struct KeychainStore: Sendable {
         self.accessible = accessible
     }
 
-    public func read(_ account: String) -> String? {
+    /// What the keychain says about an item. `unreadable` is NOT "nothing there": iOS may start an app before the first unlock since the start of the device
+    /// (warming it up, a task in the background), and nothing can be read then. Show and change nothing on that ground – above all write no empty list over what is
+    /// kept –, and read again when the app comes to the front.
+    public enum Kept: Equatable, Sendable {
+        case value(String)
+        case nothing
+        case unreadable
+    }
+
+    public func kept(_ account: String) -> Kept {
+        var locked = false
         for group in groups {
             var query = base(account, group: group)
             query[kSecReturnData as String] = true
             query[kSecMatchLimit as String] = kSecMatchLimitOne
             var result: AnyObject?
-            if SecItemCopyMatching(query as CFDictionary, &result) == errSecSuccess, let data = result as? Data, let text = String(data: data, encoding: .utf8) {
-                return text
+            let status = SecItemCopyMatching(query as CFDictionary, &result)
+            switch Self.meaning(of: status, data: result as? Data) {
+            case .value(let text): return .value(text)
+            case .nothing: break
+            case .unreadable: locked = true
             }
         }
 
-        return nil
+        return locked ? .unreadable : .nothing
     }
 
+    /// What an answer of the keychain means: only "not found" (or a group this app has no right to) is nothing.
+    static func meaning(of status: OSStatus, data: Data?) -> Kept {
+        switch status {
+        case errSecSuccess: return data.flatMap { String(data: $0, encoding: .utf8) }.map { .value($0) } ?? .nothing
+        case errSecItemNotFound, errSecMissingEntitlement: return .nothing
+        default: return .unreadable
+        }
+    }
+
+    /// The value, nil when there is none – or when it cannot be read now (`kept` tells the two apart).
+    public func read(_ account: String) -> String? {
+        guard case .value(let text) = kept(account) else { return nil }
+        return text
+    }
+
+    /// Keeps the value: an item that is there is changed in place, a new one is added. A write that fails (the device was not unlocked since its start) leaves
+    /// what was kept; until 0.2.0 the old item was deleted first and was gone then.
     @discardableResult
     public func write(_ value: String, account: String) -> Bool {
-        delete(account)
+        let attributes = attributes(of: value)
         for group in groups {
-            var query = base(account, group: group)
-            query[kSecValueData as String] = Data(value.utf8)
-            query[kSecAttrAccessible as String] = accessible.attribute
-            let status = SecItemAdd(query as CFDictionary, nil)
+            let item = base(account, group: group)
+            var status = SecItemUpdate(item as CFDictionary, attributes as CFDictionary)
+            if status == errSecItemNotFound {
+                status = SecItemAdd(item.merging(attributes) { _, new in new } as CFDictionary, nil)
+            }
+
             if status == errSecSuccess {
                 return true
             }
@@ -69,6 +101,11 @@ public struct KeychainStore: Sendable {
         }
 
         return false
+    }
+
+    /// What a write sets, at a new item and at one that is there: with the value also when it can be read and whether it may leave the device.
+    func attributes(of value: String) -> [String: Any] {
+        [kSecValueData as String: Data(value.utf8), kSecAttrAccessible as String: accessible.attribute]
     }
 
     public func delete(_ account: String) {

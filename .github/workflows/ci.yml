@@ -1,4 +1,4 @@
-# MatKit's tests (swift test) and its products built for iOS – the apps take MatKit by its tag (MatPhotoMobile, MatPaperMobile, MatDoMobile, MatGateMobile).
+# MatKit's tests (swift test) and its products built for iOS – the apps take MatKit by its tag (README › Used by).
 name: CI
 
 on:
@@ -17,4 +17,5 @@ jobs:
         run: swift test
       - name: iOS (MatKit, MatTestSupport)
         run: |
+          set -o pipefail
           xcodebuild -scheme MatKit-Package -destination 'generic/platform=iOS Simulator' build | tail -5

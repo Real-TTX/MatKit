@@ -1,21 +1,45 @@
 import Foundation
 
-/// An error of a Mat API: the status and the message for people (`{ "message", "field" }`), or what went wrong on the way.
+/// An error of a Mat API: the status, the message for people and the short name of the reason (`{ "error", "message", "field" }`), or what went wrong on the way.
 public struct MatAPIError: Error, LocalizedError, Equatable, Sendable {
     public let status: Int
     public let message: String
     public let field: String?
+    /// The reason as the servers name it for programs ("access_denied", "expired_token"); nil from a server that names none.
+    public let code: String?
 
-    public init(status: Int, message: String, field: String? = nil) {
+    public init(status: Int, message: String, field: String? = nil, code: String? = nil) {
         self.status = status
         self.message = message
         self.field = field
+        self.code = code
     }
 
     public var errorDescription: String? { message }
 
     /// The token is not valid (any more): the person has to connect the app again.
     public var needsSignIn: Bool { status == 401 }
+
+    /// The server is busy, restarts or asks for patience (408, 429, 502, 503, 504): the same request may work in a moment.
+    public var isPassing: Bool { [408, 429, 502, 503, 504].contains(status) }
+
+    /// The message is the server's own – not the name of the status that stands in for a missing one (nor the same name from a gateway, "Not Found"), nor MatKit's.
+    public var hasOwnMessage: Bool {
+        status > 0 && !([Self.name(of: status)] + (Self.usualNames[status] ?? [])).contains { message.caseInsensitiveCompare($0) == .orderedSame }
+    }
+
+    /// Where Apple's name of a status is not the one of HTTP ("client error" for 429): what a gateway writes there is no message either.
+    private static let usualNames = [
+        408: ["Request Timeout", "Request Time-out"],
+        413: ["Payload Too Large", "Content Too Large", "Request Entity Too Large"],
+        429: ["Too Many Requests"],
+        504: ["Gateway Timeout", "Gateway Time-out"],
+    ]
+
+    static func name(of status: Int) -> String {
+        let name = HTTPURLResponse.localizedString(forStatusCode: status)
+        return name.prefix(1).uppercased() + name.dropFirst()
+    }
 
     /// Reads the error a Mat API answers with; the text of the status when the body is no such JSON.
     public static func from(status: Int, data: Data) -> MatAPIError {
@@ -24,12 +48,14 @@ public struct MatAPIError: Error, LocalizedError, Equatable, Sendable {
             let field: String?
         }
 
+        let object = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any]
+        let code = object?["error"] as? String
         if let body = try? JSONDecoder().decode(Body.self, from: data), let message = body.message, !message.isEmpty {
-            return MatAPIError(status: status, message: message, field: body.field)
+            return MatAPIError(status: status, message: message, field: body.field, code: code)
         }
 
         // the form of the platform (MatPaper): `{"errors": {"<field>": "<message>"}}` – the field `""` is the request as a whole; the first one counts
-        if let object = try? JSONSerialization.jsonObject(with: data) as? [String: Any], let errors = object["errors"] as? [String: Any] {
+        if let errors = object?["errors"] as? [String: Any] {
             let entries = errors.compactMap { key, value -> (String, String)? in
                 let text = (value as? String) ?? (value as? [String])?.first
                 return text.map { (key, $0) }
@@ -37,11 +63,11 @@ public struct MatAPIError: Error, LocalizedError, Equatable, Sendable {
             .filter { !$0.1.isEmpty }
             .sorted { $0.0 < $1.0 }
             if let (field, message) = entries.first {
-                return MatAPIError(status: status, message: message, field: field.isEmpty ? nil : field)
+                return MatAPIError(status: status, message: message, field: field.isEmpty ? nil : field, code: code)
             }
         }
 
-        return MatAPIError(status: status, message: HTTPURLResponse.localizedString(forStatusCode: status).capitalized)
+        return MatAPIError(status: status, message: name(of: status), code: code)
     }
 }
 
@@ -71,7 +97,7 @@ public final class MatClient: @unchecked Sendable {
             return url
         }
 
-        components.queryItems = query
+        components.setQuery(query)
         return components.url ?? url
     }
 
@@ -138,5 +164,13 @@ public final class MatClient: @unchecked Sendable {
 
     public func delete(_ path: String) async throws {
         try await send(request(path, method: "DELETE"))
+    }
+}
+
+extension URLComponents {
+    /// The query items with every "+" written as %2B: `queryItems` leaves it as it is (RFC 3986), and a server reads it as a space.
+    mutating func setQuery(_ items: [URLQueryItem]) {
+        queryItems = items
+        percentEncodedQuery = percentEncodedQuery?.replacingOccurrences(of: "+", with: "%2B")
     }
 }

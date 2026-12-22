@@ -49,7 +49,7 @@ final class MatCloudClientTests: XCTestCase {
         StubProtocol.answers["/api/v1/devices/link/poll"] = [
             .init(status: 200, body: #"{"state":"Pending"}"#),
             .init(status: 200, body: """
-                {"state":"Approved","login":{"token":"t0k","deviceId":12,"account":{"userName":"anna","displayName":"Anna","deviceName":"iPhone","app":"do","serverVersion":"1.26.0"}}}
+                {"state":"Approved","login":{"token":"t0k","deviceId":12,"account":{"userName":"anna","displayName":"Anna","deviceName":"iPhone","app":"do","serverVersion":"1.40.0","userId":7}}}
                 """),
         ]
         let cloud = client(token: nil)
@@ -58,6 +58,7 @@ final class MatCloudClientTests: XCTestCase {
         let login = try await cloud.waitForLink(start) { _ in }
         XCTAssertEqual(login.token, "t0k")
         XCTAssertEqual(login.account.displayName, "Anna")
+        XCTAssertEqual(login.account.userId, 7, "the account for good, whatever it is called later")
 
         let first = try XCTUnwrap(StubProtocol.requests.first)
         XCTAssertEqual(first.value(forHTTPHeaderField: "X-MatCloud-Protocol"), "1")
@@ -66,6 +67,22 @@ final class MatCloudClientTests: XCTestCase {
         let sent = try JSONSerialization.jsonObject(with: XCTUnwrap(first.httpBody)) as? [String: String]
         XCTAssertEqual(sent?["app"], "do")
         XCTAssertEqual(sent?["platform"], "ios")
+    }
+
+    func testABusyCloudDoesNotEndTheSignIn() async throws {
+        StubProtocol.answers["/api/v1/devices/link/poll"] = [
+            .init(status: 502, body: "<html>"),
+            .init(status: 429, body: #"{"message":"Zu viele Anfragen."}"#),
+            .init(status: 200, body: """
+                {"state":"Approved","login":{"token":"t0k","deviceId":12,"account":{"userName":"anna","displayName":"Anna","deviceName":"iPhone","app":"do","serverVersion":"1.26.0"}}}
+                """),
+        ]
+        let start = CloudLinkStart(code: "A", verificationUrl: "https://cloud.test/Connect", pollToken: "p", expiresInSeconds: 600, intervalSeconds: 2)
+        var slept: [UInt64] = []
+        let login = try await client(token: nil).waitForLink(start) { slept.append($0 / 1_000_000_000) }
+        XCTAssertEqual(login.token, "t0k")
+        XCTAssertNil(login.account.userId, "an older cloud names none")
+        XCTAssertEqual(slept, [2, 2, 7], "slower after the 429")
     }
 
     func testARefusedSignIn() async throws {
@@ -104,6 +121,28 @@ final class MatCloudClientTests: XCTestCase {
         let batches = MatCloudClient.batches(items, tooLong: &tooLong)
         XCTAssertEqual(batches.map(\.count), [200, 200, 50])
         XCTAssertEqual(tooLong, ["huge"])
+    }
+
+    func testAnEmojiCountsAsTheCloudCountsIt() {
+        // one character for Swift, two for .NET: the cloud would refuse the whole push
+        let text = String(repeating: "😀", count: MatCloudClient.maxDataLength / 2 + 1)
+        XCTAssertLessThan(text.count, MatCloudClient.maxDataLength)
+        var tooLong: [String] = []
+        let batches = MatCloudClient.batches([SyncItem(collection: "tasks", key: "smile", data: text, updatedAt: Date()),
+                                              SyncItem(collection: "tasks", key: "a", data: "{}", updatedAt: Date())], tooLong: &tooLong)
+        XCTAssertEqual(tooLong, ["smile"])
+        XCTAssertEqual(batches.map { $0.map(\.key) }, [["a"]])
+    }
+
+    func testABatchIsMeasuredAsItIsSent() throws {
+        // the data of an item is JSON inside JSON: every quotation mark becomes two bytes
+        let items = (1...12).map { SyncItem(collection: "tasks", key: "\($0)", data: String(repeating: "\"", count: 1_900_000), updatedAt: Date()) }
+        var tooLong: [String] = []
+        let batches = MatCloudClient.batches(items, tooLong: &tooLong)
+        XCTAssertEqual(batches.map(\.count), [6, 6])
+        XCTAssertLessThan(try JSONEncoder().encode(MatCloudClient.PushBody(items: batches[0])).count, 32 * 1024 * 1024)
+        let odd = "a\"b\\c/d\u{1}ä😀"
+        XCTAssertEqual(try JSONEncoder().encode([odd]).count, MatCloudClient.jsonBytes(odd) + 4, "the brackets and the quotation marks around it")
     }
 
     func testAPushThatLostCarriesTheWinner() async throws {
