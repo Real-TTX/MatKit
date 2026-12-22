@@ -92,13 +92,20 @@ final class LimitsTests: XCTestCase {
         }
     }
 
+    /// An app that compares the address it kept with `==` would have a second account at its own server, were the letters changed here (0.3.0 did).
+    func testAnAddressStaysAsTyped() {
+        XCTAssertEqual(MatServer.normalize("Do.Example.com/MatDo/")?.absoluteString, "https://Do.Example.com/MatDo")
+        XCTAssertEqual(MatServer.normalize("https://Gate.Example.com"), URL(string: "https://Gate.Example.com"))
+        XCTAssertEqual(MatServer.normalize("http://NAS:4820")?.absoluteString, "http://NAS:4820")
+    }
+
     /// "Do.Example.com" is typed or pasted easily, and it is no second server.
     func testCapitalLettersMakeNoOtherServer() throws {
-        XCTAssertEqual(MatServer.normalize("Do.Example.com/MatDo/")?.absoluteString, "https://do.example.com/MatDo", "a path is told apart by its letters")
-        XCTAssertEqual(MatServer.normalize("HTTP://NAS:4820")?.absoluteString, "http://nas:4820")
-        XCTAssertEqual(MatServer.normalize("https://[FE80::1]:4820")?.absoluteString, "https://[fe80::1]:4820")
-        XCTAssertEqual(MatServer.normalize("https://Müller.example.com")?.host()?.lowercased(), MatServer.normalize("https://müller.example.com")?.host())
-        func same(_ a: String, _ b: String) throws -> Bool { MatServer.same(try XCTUnwrap(URL(string: a)), try XCTUnwrap(URL(string: b))) }
+        func same(_ a: String, _ b: String) throws -> Bool { MatServer.same(try XCTUnwrap(MatServer.normalize(a)), try XCTUnwrap(MatServer.normalize(b))) }
+        XCTAssertTrue(try same("HTTP://NAS:4820", "http://nas:4820"))
+        XCTAssertTrue(try same("https://[FE80::1]:4820", "https://[fe80::1]:4820"))
+        XCTAssertTrue(try same("https://Müller.example.com", "https://müller.example.com"))
+        XCTAssertFalse(try same("https://example.com/Do", "https://example.com/do"), "a path is told apart by its letters")
         XCTAssertTrue(try same("https://Do.example.com", "https://do.example.com/"))
         XCTAssertTrue(try same("https://do.example.com:443", "https://do.example.com"))
         XCTAssertFalse(try same("https://do.example.com", "http://do.example.com"))

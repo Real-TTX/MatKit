@@ -3,8 +3,8 @@ import Foundation
 /// The address of a Mat app as a person types it ("photo.example.com", "http://10.0.0.5:4830/"), made an absolute base address without a slash at the end.
 public enum MatServer {
     /// Nil when the text is no address of a server (empty, another scheme, no host). Without a scheme it is https. What a browser adds to an address
-    /// (`?returnUrl=…`, `#…`) goes; its path stays – a server may live below one – and `reach` tries without it. The host in small letters: "Do.example.com" is
-    /// no second server.
+    /// (`?returnUrl=…`, `#…`) goes; its path stays – a server may live below one – and `reach` tries without it. Capital letters stay as typed: whether an address
+    /// is the one an app has kept says `same`, never `==`.
     public static func normalize(_ text: String) -> URL? {
         var value = text.trimmingCharacters(in: .whitespacesAndNewlines)
         // first of all: the query of a sign-in page holds an address itself (`do.example.com/Login?ReturnUrl=https://…`)
@@ -25,16 +25,14 @@ public enum MatServer {
         }
 
         guard let url = URL(string: value), let scheme = url.scheme?.lowercased(), scheme == "https" || scheme == "http",
-              let host = url.host, !host.isEmpty, var parts = URLComponents(url: url, resolvingAgainstBaseURL: false) else {
+              let host = url.host, !host.isEmpty else {
             return nil
         }
 
-        parts.scheme = scheme
-        parts.encodedHost = parts.encodedHost?.lowercased()
-        return parts.url ?? url
+        return url
     }
 
-    /// The same server: capital letters in the host, the usual port and a slash at the end make no other one of it (an address kept by an older version has them).
+    /// The same server: capital letters in the scheme and the host ("Do.example.com"), the usual port and a slash at the end make no other one of it.
     public static func same(_ a: URL, _ b: URL) -> Bool {
         func key(_ url: URL) -> [String] {
             let scheme = url.scheme?.lowercased() ?? ""

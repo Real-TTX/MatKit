@@ -30,7 +30,7 @@ iOS 17 / macOS 14, no dependencies. `swift test` runs the tests.
 
 Every app connects the same way and says the same sentences; MatKit has no localisation, so each app keeps them in its own table.
 
-1. The address: `MatServer.normalize` (what a browser adds to it goes, the host in small letters). Whether a connection to it is there already says
+1. The address: `MatServer.normalize` (what a browser adds to it goes). Whether a connection to it is there already says
    `MatServer.same`, never `==`.
 2. `MatServer.reach(address) { … DeviceSignIn.start(…) }`: at the address as typed, else at its root, and patient in the own network while iOS asks the person whether
    the app may use the local network. The name of the device is
