@@ -76,3 +76,31 @@ struct ReadableWidth: ViewModifier {
             .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { available = $0 }
     }
 }
+
+#if os(iOS)
+public extension View {
+    /// Every page pushed onto a stack beside the sidebar. iPadOS can lay such a page out as if the keyboard that was up last – in a search, a sheet, a note –
+    /// were still there, above all once the iPad was turned: the page ended in the middle of the screen, white below (iPadOS 27.2, 23.12.2026). So on a wide
+    /// screen the page leaves the keyboard out of account as long as none is there; on the phone, where it is right, nothing changes. `ground`: what the page
+    /// stands on, a grouped list by default, nil for the white of a plain page.
+    func matPushedPage(ground: Color? = Color(uiColor: .systemGroupedBackground)) -> some View { modifier(PushedPage(ground: ground)) }
+}
+
+struct PushedPage: ViewModifier {
+    @WideLayout private var wide
+    /// The keyboard is up: then the page makes room for it, as always.
+    @State private var isTyping = false
+    let ground: Color?
+
+    func body(content: Content) -> some View {
+        content
+            .ignoresSafeArea(wide && !isTyping ? .keyboard : [], edges: .bottom)
+            // the page's own ground ends above the edge of the screen then
+            .background {
+                if wide, let ground { ground.ignoresSafeArea() }
+            }
+            .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillShowNotification)) { _ in isTyping = true }
+            .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillHideNotification)) { _ in isTyping = false }
+    }
+}
+#endif

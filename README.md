@@ -4,7 +4,7 @@ The Swift package every iOS app of the Mat family shares: the address of a serve
 (`DeviceSignIn`, its views `MatSignInWaiting` and `matSignInPage`, the name of the device `MatDevice`), the token in the keychain (`KeychainStore`), the HTTP client with the errors
 of the Mat APIs (`MatClient`, `MatAPIError`) and what they mean for the person (`MatProblem`), multipart uploads, the head of the first page
 (`MatWelcomeHeader`) and of the settings (`MatAppHeader`), the line that says "signed out" or "offline" (`MatBanner`), the colours of MatUi (`MatTheme`),
-the layout of iPhone and iPad (`MatLayout`, `matSidebar`) and MatCloud's protocol for apps (`MatCloudClient`, its addresses `MatCloudAddress`). A second product,
+the layout of iPhone and iPad (`MatLayout`, `matSidebar`, `matPushedPage`) and MatCloud's protocol for apps (`MatCloudClient`, its addresses `MatCloudAddress`). A second product,
 `MatTestSupport`, is the base of the apps' UI tests on the iPad.
 
 Used by [MatPhotoMobile](https://github.com/Real-TTX/MatPhotoMobile), [MatPaperMobile](https://github.com/Real-TTX/MatPaperMobile),
@@ -12,7 +12,7 @@ Used by [MatPhotoMobile](https://github.com/Real-TTX/MatPhotoMobile), [MatPaperM
 [MatDeskMobile](https://github.com/Real-TTX/MatDeskMobile) and the apps of MatMon and TapSale. Until 11.12.2026 it lived in MatMobile (`Packages/MatKit`, archived).
 
 ```swift
-.package(url: "https://github.com/Real-TTX/MatKit", from: "0.3.0")
+.package(url: "https://github.com/Real-TTX/MatKit", from: "0.3.2")
 ```
 
 XcodeGen (`project.yml`):
@@ -21,7 +21,7 @@ XcodeGen (`project.yml`):
 packages:
   MatKit:
     url: https://github.com/Real-TTX/MatKit
-    from: 0.3.0
+    from: 0.3.2
 ```
 
 iOS 17 / macOS 14, no dependencies. `swift test` runs the tests.
