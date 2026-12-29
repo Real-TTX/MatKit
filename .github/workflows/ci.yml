@@ -8,6 +8,20 @@ on:
     tags: ['v*']
 
 jobs:
+  android:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+          cache: gradle
+      - name: MatKit for Android
+        working-directory: android
+        run: ./gradlew :matkit:testDebugUnitTest :matkit:assembleRelease
+
   test:
     runs-on: ${{ github.event_name == 'pull_request' && 'macos-15' || fromJSON('["self-hosted","macOS","ARM64","mac-mini"]') }}
     timeout-minutes: 20

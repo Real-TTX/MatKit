@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="matkit_cancel">Abbrechen</string>
+    <string name="matkit_connect">Verbinden</string>
+    <string name="matkit_address">Adresse des Servers</string>
+    <string name="matkit_no_password">Du meldest dich im Browser an. Die App sieht dein Passwort nie.</string>
+    <string name="matkit_your_code">Dein Code</string>
+    <string name="matkit_code_hint">Melde dich im Browser an, prüfe, ob er diesen Code zeigt, und erlaube das Gerät.</string>
+    <string name="matkit_open_browser">Browser öffnen</string>
+    <string name="matkit_waiting">Wartet auf dein OK …</string>
+    <string name="matkit_signed_out">Der Server nimmt dieses Gerät nicht mehr an. Verbinde es neu.</string>
+    <string name="matkit_busy">Der Server hat gerade ein Problem. Bitte versuche es später noch einmal.</string>
+    <string name="matkit_too_large">Die Datei ist zu groß für den Server.</string>
+    <string name="matkit_refused">Der Server hat das abgelehnt (%1$d).</string>
+    <string name="matkit_code_expired">Der Code ist abgelaufen. Bitte verbinde neu.</string>
+    <string name="matkit_other_service">Unter dieser Adresse antwortet etwas anderes. Prüfe sie.</string>
+    <string name="matkit_plain_http">http:// geht nur im eigenen Netz. Nimm https://.</string>
+    <string name="matkit_certificate">Das Zertifikat des Servers ist ungültig.</string>
+    <string name="matkit_no_encryption">Der Server spricht kein https. Im eigenen Netz schreibe http:// davor.</string>
+    <string name="matkit_unreachable">Der Server ist nicht erreichbar. Prüfe die Adresse und das Netz.</string>
+    <string name="matkit_failed">Das hat nicht geklappt. Bitte versuche es noch einmal.</string>
+    <string name="matkit_back">Zurück</string>
+    <string name="matkit_ok">OK</string>
+    <string name="matkit_connections">Verbindungen</string>
+    <string name="matkit_connect_server">Server verbinden</string>
+    <string name="matkit_state_signed_out">Abgemeldet</string>
+    <string name="matkit_name">Name</string>
+    <string name="matkit_address_short">Adresse</string>
+    <string name="matkit_signed_in_as">Angemeldet als</string>
+    <string name="matkit_status">Status</string>
+    <string name="matkit_show_connection">Diese Verbindung zeigen</string>
+    <string name="matkit_connect_again">Neu verbinden</string>
+    <string name="matkit_disconnect">Trennen …</string>
+    <string name="matkit_disconnect_do">Trennen</string>
+    <string name="matkit_disconnect_question">„%1$s“ trennen?</string>
+    <string name="matkit_disconnect_hint">Was auf diesem Gerät gespeichert ist, wird entfernt. Auf dem Server bleibt alles.</string>
+    <string name="matkit_about">Über</string>
+    <string name="matkit_language">Sprache</string>
+    <string name="matkit_privacy">Datenschutzerklärung</string>
+    <string name="matkit_help">Hilfe und Support</string>
+    <string name="matkit_imprint">Impressum</string>
+    <string name="matkit_no_app">Keine App auf diesem Gerät öffnet diese Datei.</string>
+</resources>

@@ -1,5 +1,7 @@
 # MatKit
 
+The Kotlin counterpart for the Android apps is in [`android/`](android/README.md).
+
 The Swift package every iOS app of the Mat family shares: the address of a server (`MatServer`), the sign-in of a device confirmed in the browser
 (`DeviceSignIn`, its views `MatSignInWaiting` and `matSignInPage`, the name of the device `MatDevice`), the token in the keychain (`KeychainStore`), the HTTP client with the errors
 of the Mat APIs (`MatClient`, `MatAPIError`) and what they mean for the person (`MatProblem`), multipart uploads, the head of the first page
