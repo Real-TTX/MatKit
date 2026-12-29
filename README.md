@@ -3,7 +3,7 @@
 The Kotlin counterpart for the Android apps is in [`android/`](android/README.md).
 
 The Swift package every iOS app of the Mat family shares: the address of a server (`MatServer`), the sign-in of a device confirmed in the browser
-(`DeviceSignIn`, its views `MatSignInWaiting` and `matSignInPage`, the name of the device `MatDevice`), the token in the keychain (`KeychainStore`), the HTTP client with the errors
+(`DeviceSignIn`, its views `MatSignInButton`, `MatSignInWaiting` and `matSignInPage`, the name of the device `MatDevice`), the token in the keychain (`KeychainStore`), the HTTP client with the errors
 of the Mat APIs (`MatClient`, `MatAPIError`) and what they mean for the person (`MatProblem`), multipart uploads, the head of the first page
 (`MatWelcomeHeader`) and of the settings (`MatAppHeader`), the line that says "signed out" or "offline" (`MatBanner`), the colours of MatUi (`MatTheme`),
 the layout of iPhone and iPad (`MatLayout`, `matSidebar`, `matPushedPage`) and MatCloud's protocol for apps (`MatCloudClient`, its addresses `MatCloudAddress`). A second product,
@@ -14,7 +14,7 @@ Used by [MatPhotoMobile](https://github.com/Real-TTX/MatPhotoMobile), [MatPaperM
 [MatDeskMobile](https://github.com/Real-TTX/MatDeskMobile) and the apps of MatMon and TapSale. Until 11.12.2026 it lived in MatMobile (`Packages/MatKit`, archived).
 
 ```swift
-.package(url: "https://github.com/Real-TTX/MatKit", from: "0.3.2")
+.package(url: "https://github.com/Real-TTX/MatKit", from: "0.3.3")
 ```
 
 XcodeGen (`project.yml`):
@@ -23,7 +23,7 @@ XcodeGen (`project.yml`):
 packages:
   MatKit:
     url: https://github.com/Real-TTX/MatKit
-    from: 0.3.2
+    from: 0.3.3
 ```
 
 iOS 17 / macOS 14, no dependencies. `swift test` runs the tests.
@@ -33,7 +33,9 @@ iOS 17 / macOS 14, no dependencies. `swift test` runs the tests.
 Every app connects the same way and says the same sentences; MatKit has no localisation, so each app keeps them in its own table.
 
 1. The address: `MatServer.normalize` (what a browser adds to it goes). Whether a connection to it is there already says
-   `MatServer.same`, never `==`.
+   `MatServer.same`, never `==`. Below the field `MatSignInButton`: a section of its own with a filled button of the whole width in the accent of the app
+   (the fill, not the colour for text) and the sentence “below the button” of the table as its footer; the section of the field takes `.listSectionSpacing(.compact)`. Never a
+   row "Connect" in the box of the field: grey while the field is empty, it looked like a second field.
 2. `MatServer.reach(address) { … DeviceSignIn.start(…) }`: at the address as typed, else at its root, and patient in the own network while iOS asks the person whether
    the app may use the local network. The name of the device is
    `String(localized: "MatDo on \(MatDevice.label())")` – with the mark of this device, because the servers keep one key per account, app and device name. MatCloud and
@@ -47,7 +49,8 @@ Wherever an app shows the address of a server: `Text(address: MatServer.display(
 
 | Where | English | Deutsch |
 | --- | --- | --- |
-| below the address | You sign in in the browser and allow this iPhone there. The app never sees your password. | Du meldest dich im Browser an und erlaubst dort dieses iPhone. Die App sieht dein Passwort nie. |
+| the button | Connect | Verbinden |
+| below the button | You sign in in the browser and allow this iPhone there. The app never sees your password. | Du meldest dich im Browser an und erlaubst dort dieses iPhone. Die App sieht dein Passwort nie. |
 | not an address | That is not a valid address. Example: do.example.com | Das ist keine gültige Adresse. Beispiel: do.example.com |
 | the code | Your code | Dein Code |
 | below the code | Sign in in the browser, check that it shows this code and allow the iPhone. The app goes on by itself. | Melde dich im Browser an, prüfe, ob er diesen Code zeigt, und erlaube das iPhone. Die App macht dann von selbst weiter. |

@@ -42,6 +42,57 @@ public struct MatWelcomeHeader: View {
     }
 }
 
+/// The button below the address of a server that starts the sign-in, in a `Section` of its own: filled with the colour of the app and as wide as the page. As a grey
+/// row in the box of the empty field it looked like a second field (TestFlight, 29.12.2026). The section of the address before it takes
+/// `.listSectionSpacing(.compact)`, so that the two stay together. The texts come from the app (MatKit README › Connecting).
+public struct MatSignInButton<Footer: View>: View {
+    let title: String
+    let tint: Color
+    let isBusy: Bool
+    let isReady: Bool
+    let action: () -> Void
+    let footer: Footer
+
+    /// - Parameters:
+    ///   - title: "Connect".
+    ///   - tint: the accent of the app as a FILL (white stands on it), never the one for text.
+    ///   - isBusy: the app asks the server right now: a wheel in the place of the title, nothing to tap.
+    ///   - isReady: whether what was typed is an address.
+    ///   - footer: what happens then, below the button.
+    public init(_ title: String, tint: Color, isBusy: Bool, isReady: Bool, action: @escaping () -> Void, @ViewBuilder footer: () -> Footer) {
+        self.title = title
+        self.tint = tint
+        self.isBusy = isBusy
+        self.isReady = isReady
+        self.action = action
+        self.footer = footer()
+    }
+
+    public var body: some View {
+        Section {
+            Button(action: action) {
+                Text(verbatim: title)
+                    .fontWeight(.semibold)
+                    // the title keeps its place, so the button keeps its height
+                    .opacity(isBusy ? 0 : 1)
+                    .frame(maxWidth: .infinity)
+                    // (as large as the button's own size it filled the button with a large text)
+                    .overlay { if isBusy { ProgressView().controlSize(.regular) } }
+            }
+            .buttonStyle(.borderedProminent)
+            .controlSize(.large)
+            .tint(tint)
+            .disabled(isBusy || !isReady)
+            .accessibilityLabel(Text(verbatim: title))
+            .accessibilityIdentifier("connect")
+            .listRowInsets(EdgeInsets())
+            .listRowBackground(Color.clear)
+        } footer: {
+            footer
+        }
+    }
+}
+
 /// The code of a sign-in, large and in letters of one width: it grows with the type of iOS and VoiceOver spells it.
 public struct MatSignInCode: View {
     let code: String
